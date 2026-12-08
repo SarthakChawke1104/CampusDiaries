@@ -1,44 +1,47 @@
 from fastapi import Depends, FastAPI, HTTPException
-from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
+from pydantic import BaseModel, ConfigDict, Field, EmailStr
 
 from database import get_session
 from models import Student
 
 app = FastAPI()
-students = []
+#students = []
 
 class StudentCreate(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    id: int
+    name: str = Field(min_length=1)
+    email: EmailStr
+    department: str = Field(min_length=1)
+    age: int = Field(gt=0)
+
+class StudentRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
     name: str
     email: str
     department: str
-    age: int = Field(gt=0)
-    
+    age: int
+
 #@app.get("/students")
 #def list_students():
 #    return students
-@app.get("/students")
-def list_students(session: Session = Depends(get_session)):
+@app.get("/students", response_model=list[StudentRead])
+def list_students(
+    department: str | None = None,
+    session: Session = Depends(get_session),
+):
     statement = select(Student).order_by(Student.id)
-    students = session.scalars(statement).all()
 
-    return [
-        {
-            "id": student.id,
-            "name": student.name,
-            "email": student.email,
-            "department": student.department,
-            "age": student.age,
-        }
-        for student in students
-    ]
+    if department is not None:
+        statement = statement.where(Student.department == department)
 
-@app.get("/")
-def home():
-    return {"message" : "CampusDiaries is running"}
+    return session.scalars(statement).all()
 
 #@app.post("/students", status_code = 201)
 #def create_student(student: StudentCreate):
@@ -49,7 +52,7 @@ def home():
  #           raise HTTPException(status_code=409, detail="Student with this ID already exists")
  #   students.append(new_student)
  #   return new_student
-@app.post("/students", status_code=201)
+@app.post("/students", status_code=201, response_model=StudentRead)
 def create_student(
     student: StudentCreate,
     session: Session = Depends(get_session),
@@ -70,7 +73,8 @@ def create_student(
         session.rollback()
         raise
 
-    return data
+    session.refresh(new_student)
+    return new_student
 
 #@app.get("/students/{student_id}")
 #def get_student(student_id: int):
@@ -78,20 +82,30 @@ def create_student(
 #        if student['id'] == student_id:
 #            return student
 #   raise HTTPException(status_code=404, detail="Student not found")
-@app.get("/students/{student_id}")
+#--------------------------------------------
+# @app.get("/students/{student_id}")
+# def get_student(student_id: int, session: Session = Depends(get_session)):
+#     student = session.get(Student, student_id)
+
+#     if student is None:
+#         raise HTTPException(status_code=404, detail="Student not found")
+
+#     return {
+#         "id": student.id,
+#         "name": student.name,
+#         "email": student.email,
+#         "department": student.department,
+#         "age": student.age,
+#     }
+#--------------------------------------------
+@app.get("/students/{student_id}", response_model=StudentRead)
 def get_student(student_id: int, session: Session = Depends(get_session)):
     student = session.get(Student, student_id)
 
     if student is None:
         raise HTTPException(status_code=404, detail="Student not found")
 
-    return {
-        "id": student.id,
-        "name": student.name,
-        "email": student.email,
-        "department": student.department,
-        "age": student.age,
-    }
+    return student
 
 # @app.delete("/students/{student_id}", status_code=204)
 # def delete_student(student_id: int):
@@ -120,9 +134,11 @@ def delete_student(
     return
 
 class StudentUpdate(BaseModel):
-    name: str
-    email: str
-    department: str
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    name: str = Field(min_length=1)
+    email: EmailStr
+    department: str = Field(min_length=1)
     age: int = Field(gt=0)
 
 # @app.put("/students/{student_id}")
@@ -132,7 +148,7 @@ class StudentUpdate(BaseModel):
 #             student.update(updates.model_dump())
 #             return student
 #     raise HTTPException(status_code = 404, detail="Student not found")
-@app.put("/students/{student_id}")
+@app.put("/students/{student_id}", response_model=StudentRead)
 def update_student(
     student_id: int,
     updates: StudentUpdate,
@@ -154,4 +170,5 @@ def update_student(
         session.rollback()
         raise
 
-    return {"id": student_id, **updates.model_dump()}
+    session.refresh(student)
+    return student

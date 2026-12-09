@@ -187,3 +187,71 @@ docker compose down
 ```
 
 Do not add `--volumes` unless you intend to delete the stored database data.
+
+## Run automated tests
+
+The suite uses Python's built-in `unittest`, FastAPI's test client, and real
+PostgreSQL. It creates a uniquely named temporary schema, initializes it using
+`init.sql`, and removes that schema afterward. It checks that the application's
+existing student records remain unchanged. The database user needs permission
+to create schemas (the local development configuration uses `postgres`).
+
+With local PostgreSQL configured and your virtual environment active:
+
+```powershell
+python -B -m unittest discover -s tests -v
+```
+
+To test inside Docker, run this from the project directory after starting Compose:
+
+```powershell
+docker compose run --rm -T -v "${PWD}/tests:/app/tests:ro" -v "${PWD}/init.sql:/app/init.sql:ro" api python -B -m unittest discover -s tests -v
+```
+
+Tests cover CRUD, committed database values, department filtering and ordering,
+input validation, whitespace trimming, missing records, response schemas,
+the database age constraint, and simultaneous duplicate creates. The concurrency
+test ensures both requests pass the preliminary lookup, then checks that the
+database accepts one insert and the API returns 409 for the other.
+
+## Project files
+
+- `main.py`: routes, request validation, and response models.
+- `database.py`: environment settings, engine, and request-scoped sessions.
+- `models.py`: SQLAlchemy mapping for the students table.
+- `init.sql`: table definition for a fresh PostgreSQL database.
+- `tests/test_api.py`: repeatable API and database integration tests.
+- `postman/`: saved manual requests, using port 8000 by default. Change the
+  request URLs to port 8001 when testing the Docker API.
+- `practice.py` and `connection_check.py`: earlier learning exercises, not server
+  startup commands. `connection_check.py` currently deletes student ID 3 when run.
+
+Copy `.env.example` to `.env` for a fresh setup and replace the placeholder
+password locally. `.env` is private; `.env.example` contains placeholders only.
+
+## Scope and delivery
+
+This is a local learning project with one students table. IDs are primary keys.
+There are no foreign keys because no second table is referenced; a foreign key
+would enforce a relationship to a row in another table if the scope expanded.
+
+PUT requires all editable fields. Unknown request fields are ignored by Pydantic's
+default behavior. Email format validation does not prove mailbox ownership.
+Concurrent duplicate IDs are handled by the PostgreSQL primary-key constraint
+and translated into HTTP 409. Other unexpected database failures remain server
+errors rather than being mislabeled as duplicates.
+
+The Docker setup is intended for local use. Public hosting, authentication,
+HTTPS, and production operations have not been configured or verified.
+
+For future changes, a basic branch workflow is:
+
+```powershell
+git switch -c codex/my-change
+# Edit files and run the test suite.
+git add <changed-files>
+git commit -m "Describe the change"
+git push -u origin codex/my-change
+```
+
+Then open a pull request on GitHub to review and merge the branch into `main`.

@@ -1,0 +1,20 @@
+$kind: http-request
+description: ""
+url: http://127.0.0.1:8000/students
+method: POST
+body:
+  type: json
+  content: "{\r
+
+    \  \"id\": 4,\r
+
+    \  \"name\": \"Asha\",\r
+
+    \  \"email\": \"asha@example.com\",\r
+
+    \  \"department\": \"CSE\",\r
+
+    \  \"age\": 20\r
+
+    }"
+order: 2000

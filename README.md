@@ -153,3 +153,37 @@ The path selects the student ID; updating requires all four body fields.
 
 Names and departments must not be blank. Email addresses must have a valid
 format, and age must be greater than zero.
+
+## Run with Docker Compose
+
+Start Docker Desktop and configure `.env` as described above.
+
+From the project directory:
+
+```powershell
+docker compose up -d --build
+```
+
+Open Swagger UI:
+
+http://127.0.0.1:8001/docs
+
+Compose starts the API and a separate PostgreSQL database.
+The database table is initialized automatically on first startup.
+Existing data from a locally installed PostgreSQL server is not imported.
+
+Database data is stored in a named Docker volume and survives container replacement.
+
+Check service status:
+
+```powershell
+docker compose ps
+```
+
+Stop and remove the containers while retaining database data:
+
+```powershell
+docker compose down
+```
+
+Do not add `--volumes` unless you intend to delete the stored database data.

@@ -10,7 +10,7 @@ url = URL.create(
     "postgresql+psycopg",
     username=os.environ["DB_USER"],
     password=os.environ["DB_PASSWORD"],
-    host="localhost",
+    host=os.getenv("DB_HOST", "localhost"),
     port=5432,
     database=os.environ["DB_NAME"],
 )
